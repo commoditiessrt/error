@@ -62,12 +62,16 @@ firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const ref = db.collection("accounts").doc("main");
 let S={deposits:[],withdraws:[]};
+let loaded=false;
+let hasLocal=false;
+try{ let l=JSON.parse(localStorage.getItem("errorBackup")||"null"); if(l && (l.deposits?.length || l.withdraws?.length)){ S=l; hasLocal=true; } }catch(e){}
 function today(){return new Date().toISOString().slice(0,10)}
 document.getElementById("dDate").value=today();
 document.getElementById("wDate").value=today();
 function fmt(v){return "₹"+Math.abs(v).toLocaleString("en-IN")}
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
-async function save(){ try{ await ref.set({deposits:S.deposits,withdraws:S.withdraws}); }catch(e){ alert("Save Failed: "+e.message); } }
+function backup(){ localStorage.setItem("errorBackup", JSON.stringify(S)); }
+async function save(){ if(!loaded) return; backup(); try{ await ref.set({deposits:S.deposits,withdraws:S.withdraws}); }catch(e){ alert("Save Failed: "+e.message); } }
 async function addDeposit(){
  let date=document.getElementById("dDate").value||today();
  let amt=parseFloat(document.getElementById("dAmt").value);
@@ -111,6 +115,21 @@ function downloadPDF(){
  let html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ERROR</title><style>body{font-family:Arial;margin:0}.content{padding:10px}h1,h2,p{text-align:center}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #000;padding:7px 4px;text-align:center}.box{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.box div{border:1px solid #000;padding:10px 2px;text-align:center;font-size:12px}@media print{.toolbar{display:none!important}}</style></head><body><div class="toolbar" style="position:sticky;top:0;background:#0a0a0a;padding:10px;display:flex;gap:8px"><button onclick="window.close();history.back()" style="background:#facc15;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Back</button><b style="color:#fff;flex:1;text-align:center">ERROR</b><button onclick="window.print()" style="background:#22c55e;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Download / Print</button></div><div class="content"><h1>ERROR</h1><p>${new Date().toLocaleDateString("en-IN")}</p><div class="box"><div>Profit<br><b>${fmt(c.profit)}</b></div><div>Loss<br><b>${fmt(c.loss)}</b></div><div>SRT<br><b>${c.srt<0?"- ":""}${fmt(c.srt)}</b></div></div><br><h2>Deposit — ${c.depTotal<0?"- ":""}${fmt(c.depTotal)}</h2><table><tr><th>Date</th><th>Amount</th></tr>${depRows||'<tr><td colspan="2">No Data</td></tr>'}</table><br><h2>Withdraw — ${c.wdTotal<0?"- ":""}${fmt(c.wdTotal)}</h2><table><tr><th>Date</th><th>Amount</th><th>Remark</th></tr>${wdRows||'<tr><td colspan="3">No Data</td></tr>'}</table></div></body></html>`;
  let url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"})); window.open(url,"_blank");
 }
-ref.onSnapshot((snap)=>{ if(snap.exists()){ S=snap.data(); S.deposits=S.deposits||[]; S.withdraws=S.withdraws||[]; render(); } },(e)=>{ alert("Firebase Error: "+e.message); });
 render();
+ref.onSnapshot((snap)=>{
+  loaded=true;
+  if(snap.exists()){
+    let d=snap.data();
+    let hasCloud = (d.deposits?.length || d.withdraws?.length);
+    if(hasCloud){
+      S={deposits:d.deposits||[],withdraws:d.withdraws||[]};
+      backup(); render();
+    } else if(hasLocal){
+      // Firebase khali hai, local wala wapas bhej do
+      ref.set({deposits:S.deposits,withdraws:S.withdraws});
+    }
+  } else if(hasLocal){
+    ref.set({deposits:S.deposits,withdraws:S.withdraws});
+  }
+},(e)=>{ loaded=true; alert("Firebase Error: "+e.message); });
 </script></body></html>
