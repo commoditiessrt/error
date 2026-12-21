@@ -21,8 +21,11 @@ h1{text-align:center;color:#facc15;font-size:22px;margin:6px 0 12px;letter-spaci
 .box h3{margin:0;font-size:17px}
 .stack{display:flex;flex-direction:column;gap:10px;margin-top:12px;width:100%;min-width:0}
 input{width:100%;max-width:100%;min-width:0;padding:14px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:#0b1324;color:#fff;outline:none;font-size:16px}
-input[type="date"]{text-align:left;padding:12px 10px}
 input:focus{border-color:#facc15}
+.dateBtn{width:100%;max-width:100%;padding:14px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:#0b1324;color:#fff;font-size:16px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none}
+.dateBtn:active{border-color:#facc15}
+.dateBtn span:last-child{opacity:.6;font-size:14px}
+input[type="date"].hiddenDate{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
 button.add{background:#facc15;color:#000;font-weight:800;border:0;border-radius:12px;padding:14px 16px;cursor:pointer;font-size:15px;width:100%}
 button.pdfBtn{width:100%;padding:12px;background:#3b82f6;color:#fff;font-weight:800;border:0;border-radius:11px;font-size:14px;cursor:pointer;margin-bottom:12px}
 .list{margin-top:12px;max-height:280px;overflow-y:auto}
@@ -32,20 +35,17 @@ button.pdfBtn{width:100%;padding:12px;background:#3b82f6;color:#fff;font-weight:
 button.del{background:#ef4444;color:#fff;border:0;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0}
 .total{display:flex;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1);font-weight:800;font-size:14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
-@media(max-width:820px){.main{grid-template-columns:1fr}.left{position:static}.two{grid-template-columns:1fr}.box{padding:14px}input{padding:12px 10px;font-size:15px}}
+@media(max-width:820px){.main{grid-template-columns:1fr}.left{position:static}.two{grid-template-columns:1fr}.box{padding:14px}input,.dateBtn{padding:12px 10px;font-size:15px}}
 @media(max-width:480px){.card{padding:10px 4px}.card b{font-size:15px}.card small{font-size:9px;letter-spacing:1px}}
 </style></head><body>
 <div class="wrap">
 <h1>ERROR</h1>
-
 <div class="grid3"><div class="card"><small>PROFIT</small><b class="green" id="profitCard">₹0</b></div><div class="card"><small>LOSS</small><b class="red" id="lossCard">₹0</b></div><div class="card"><small>SRT</small><b class="yellow" id="srtCard">₹0</b></div></div>
-
 <button class="pdfBtn" onclick="downloadPDF()">Download PDF</button>
-
 <div class="main">
 <div class="left">
-<div class="box"><h3>Deposit</h3><div class="stack"><input id="dDate" type="date"><input id="dAmt" type="number" placeholder="Amount"><button class="add" onclick="addDeposit()">Add</button></div></div>
-<div class="box"><h3>Withdraw</h3><div class="stack"><input id="wDate" type="date"><input id="wAmt" type="number" placeholder="Amount"><input id="wRemark" type="text" placeholder="Remark"><button class="add" onclick="addWithdraw()">Add</button></div></div>
+<div class="box"><h3>Deposit</h3><div class="stack"><div class="dateBtn" onclick="openDate('dDate')"><span id="dDateLabel">21 Dec 2026</span><span>📅</span></div><input id="dDate" class="hiddenDate" type="date"><input id="dAmt" type="number" placeholder="Amount"><button class="add" onclick="addDeposit()">Add</button></div></div>
+<div class="box"><h3>Withdraw</h3><div class="stack"><div class="dateBtn" onclick="openDate('wDate')"><span id="wDateLabel">21 Dec 2026</span><span>📅</span></div><input id="wDate" class="hiddenDate" type="date"><input id="wAmt" type="number" placeholder="Amount"><input id="wRemark" type="text" placeholder="Remark"><button class="add" onclick="addWithdraw()">Add</button></div></div>
 </div>
 <div class="right">
 <div class="two">
@@ -70,8 +70,24 @@ const depCol = db.collection("accounts").doc("main").collection("deposits");
 const wdCol = db.collection("accounts").doc("main").collection("withdraws");
 let S={deposits:[],withdraws:[]};
 function today(){return new Date().toISOString().slice(0,10)}
-document.getElementById("dDate").value=today();
-document.getElementById("wDate").value=today();
+function fmtDateLabel(iso){
+  if(!iso) return "";
+  let p=iso.split("-"); if(p.length!=3) return iso;
+  let months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return parseInt(p[2])+" "+months[parseInt(p[1])-1]+" "+p[0];
+}
+function setDate(id,val){
+  document.getElementById(id).value=val;
+  document.getElementById(id+"Label").innerText=fmtDateLabel(val);
+}
+document.getElementById("dDate").addEventListener("change",e=>setDate("dDate",e.target.value));
+document.getElementById("wDate").addEventListener("change",e=>setDate("wDate",e.target.value));
+setDate("dDate",today()); setDate("wDate",today());
+function openDate(id){
+  let el=document.getElementById(id);
+  if(el.showPicker){ try{ el.showPicker(); return; }catch(e){} }
+  el.focus(); el.click();
+}
 function fmt(v){return "₹"+Math.abs(v).toLocaleString("en-IN")}
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
 async function addDeposit(){
