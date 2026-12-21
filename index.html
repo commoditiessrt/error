@@ -9,12 +9,16 @@ html,body{overflow-x:hidden}
 body{margin:0;background:#070b14;color:#eef2f8;min-height:100vh;padding:12px}
 .wrap{max-width:1150px;margin:0 auto;width:100%;overflow:hidden}
 h1{text-align:center;color:#facc15;font-size:22px;margin:6px 0 12px;letter-spacing:2px}
+.viewBadge{text-align:center;font-size:12px;color:#8b96ad;margin:-6px 0 10px}
+.viewBadge b{color:#facc15}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px}
 .card{background:linear-gradient(180deg,#111a2e,#0e1628);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px;text-align:center;min-width:0}
 .card small{color:#8b96ad;font-size:10px;letter-spacing:1.5px;font-weight:800}
 .card b{display:block;font-size:19px;margin-top:6px;word-break:break-all}
 .green{color:#22c55e}.red{color:#ef4444}.yellow{color:#facc15}
 .main{display:grid;grid-template-columns:400px 1fr;gap:14px;align-items:start}
+body.view-mode .main{grid-template-columns:1fr}
+body.view-mode .left{display:none}
 .left{position:sticky;top:14px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .right{display:flex;flex-direction:column;gap:14px;min-width:0}
 .box{background:linear-gradient(180deg,#111a2e,#0e1628);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:18px;width:100%;max-width:100%;overflow:hidden}
@@ -35,13 +39,22 @@ button.pdfBtn{width:100%;padding:12px;background:#3b82f6;color:#fff;font-weight:
 button.del{background:#ef4444;color:#fff;border:0;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0}
 .total{display:flex;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1);font-weight:800;font-size:14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.unlockBox{display:flex;gap:8px;margin-bottom:12px}
+.unlockBox input{flex:1}
+.unlockBox button{background:#facc15;color:#000;font-weight:800;border:0;border-radius:12px;padding:12px 16px;cursor:pointer;white-space:nowrap}
+.lockBtn{background:transparent;color:#f87171;border:1px solid rgba(248,113,113,.4);border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer}
 @media(max-width:820px){.main{grid-template-columns:1fr}.left{position:static}.two{grid-template-columns:1fr}.box{padding:14px}input,.dateBtn{padding:12px 10px;font-size:15px}}
 @media(max-width:480px){.card{padding:10px 4px}.card b{font-size:15px}.card small{font-size:9px;letter-spacing:1px}}
 </style></head><body>
 <div class="wrap">
 <h1>ERROR</h1>
+<div class="viewBadge" id="modeBadge"></div>
 <div class="grid3"><div class="card"><small>PROFIT</small><b class="green" id="profitCard">₹0</b></div><div class="card"><small>LOSS</small><b class="red" id="lossCard">₹0</b></div><div class="card"><small>SRT</small><b class="yellow" id="srtCard">₹0</b></div></div>
 <button class="pdfBtn" onclick="downloadPDF()">Download PDF</button>
+
+<div class="unlockBox" id="unlockBox"><input id="pinInput" type="password" placeholder="Enter PIN to Edit"><button onclick="tryUnlock()">Unlock</button></div>
+<div style="text-align:right;margin:-6px 0 10px;display:none" id="lockWrap"><button class="lockBtn" onclick="lockAgain()">🔒 Lock Again</button></div>
+
 <div class="main">
 <div class="left">
 <div class="box"><h3>Deposit</h3><div class="stack"><div class="dateBtn" onclick="openDate('dDate')"><span id="dDateLabel">21 Dec 2026</span><span>📅</span></div><input id="dDate" class="hiddenDate" type="date"><input id="dAmt" type="number" placeholder="Amount"><button class="add" onclick="addDeposit()">Add</button></div></div>
@@ -56,6 +69,26 @@ button.del{background:#ef4444;color:#fff;border:0;border-radius:8px;padding:7px 
 </div>
 </div>
 <script>
+const EDIT_PIN = "Shub@4232";
+let isEdit = sessionStorage.getItem("error_unlocked") === "1";
+function applyMode(){
+  document.body.classList.toggle("view-mode", !isEdit);
+  document.getElementById("unlockBox").style.display = isEdit ? "none" : "flex";
+  document.getElementById("lockWrap").style.display = isEdit ? "block" : "none";
+  document.getElementById("modeBadge").innerHTML = isEdit ? "EDIT MODE — <b>You can Add / Delete</b>" : "VIEW ONLY — <b>Only PIN holder can edit</b>";
+  render();
+}
+function tryUnlock(){
+  let v=document.getElementById("pinInput").value.trim();
+  if(v===EDIT_PIN){
+    isEdit=true; sessionStorage.setItem("error_unlocked","1");
+    document.getElementById("pinInput").value=""; applyMode();
+  } else { alert("Wrong PIN"); document.getElementById("pinInput").value=""; }
+}
+function lockAgain(){
+  isEdit=false; sessionStorage.removeItem("error_unlocked"); applyMode();
+}
+document.getElementById("pinInput").addEventListener("keydown",e=>{ if(e.key==="Enter") tryUnlock(); });
 const firebaseConfig = {
   apiKey: "AIzaSyDO4jf4JLoKKXIyO5yyFLNyoeHGCCgtyKU",
   authDomain: "error-1c044.firebaseapp.com",
@@ -84,6 +117,7 @@ document.getElementById("dDate").addEventListener("change",e=>setDate("dDate",e.
 document.getElementById("wDate").addEventListener("change",e=>setDate("wDate",e.target.value));
 setDate("dDate",today()); setDate("wDate",today());
 function openDate(id){
+  if(!isEdit) return;
   let el=document.getElementById(id);
   if(el.showPicker){ try{ el.showPicker(); return; }catch(e){} }
   el.focus(); el.click();
@@ -91,6 +125,7 @@ function openDate(id){
 function fmt(v){return "₹"+Math.abs(v).toLocaleString("en-IN")}
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
 async function addDeposit(){
+ if(!isEdit) return alert("View Only");
  let date=document.getElementById("dDate").value||today();
  let amt=parseFloat(document.getElementById("dAmt").value);
  if(isNaN(amt)||amt===0)return alert("Amount");
@@ -99,6 +134,7 @@ async function addDeposit(){
  document.getElementById("dAmt").value="";
 }
 async function addWithdraw(){
+ if(!isEdit) return alert("View Only");
  let date=document.getElementById("wDate").value||today();
  let amt=parseFloat(document.getElementById("wAmt").value);
  let remark=document.getElementById("wRemark").value.trim();
@@ -107,8 +143,8 @@ async function addWithdraw(){
  try{ await wdCol.doc(id).set({date,amt,remark,created:Date.now()}); }catch(e){ alert("Save Failed: "+e.message); return; }
  document.getElementById("wAmt").value=""; document.getElementById("wRemark").value="";
 }
-async function delDeposit(id){ if(!confirm("Delete?"))return; try{ await depCol.doc(id).delete(); }catch(e){ alert(e.message); } }
-async function delWithdraw(id){ if(!confirm("Delete?"))return; try{ await wdCol.doc(id).delete(); }catch(e){ alert(e.message); } }
+async function delDeposit(id){ if(!isEdit) return; if(!confirm("Delete?"))return; try{ await depCol.doc(id).delete(); }catch(e){ alert(e.message); } }
+async function delWithdraw(id){ if(!isEdit) return; if(!confirm("Delete?"))return; try{ await wdCol.doc(id).delete(); }catch(e){ alert(e.message); } }
 function showDate(d){if(!d)return "";let p=d.split("-");return p[2]+"/"+p[1]+"/"+p[0]}
 function calc(){
  let profit=0,loss=0;
@@ -124,8 +160,8 @@ function render(){
  document.getElementById("srtCard").innerText=(c.srt<0?"- ":"")+fmt(c.srt);
  document.getElementById("depositTotal").innerText=(c.depTotal<0?"- ":"")+fmt(c.depTotal);
  document.getElementById("withdrawTotal").innerText=(c.wdTotal<0?"- ":"")+fmt(c.wdTotal);
- document.getElementById("depositList").innerHTML=S.deposits.map(x=>`<div class="item"><span><b class="${x.amt<0?'green':'red'}">${x.amt>0?"+":""}${fmt(x.amt)}</b><small>${showDate(x.date)}</small></span><button class="del" onclick="delDeposit('${x.id}')">Delete</button></div>`).join("");
- document.getElementById("withdrawList").innerHTML=S.withdraws.map(x=>`<div class="item"><span><b class="${x.amt<0?'red':'green'}">${x.amt>0?"+":""}${fmt(x.amt)}</b><small>${showDate(x.date)}</small>${x.remark?`<div class="rmk">${esc(x.remark)}</div>`:""}</span><button class="del" onclick="delWithdraw('${x.id}')">Delete</button></div>`).join("");
+ document.getElementById("depositList").innerHTML=S.deposits.map(x=>`<div class="item"><span><b class="${x.amt<0?'green':'red'}">${x.amt>0?"+":""}${fmt(x.amt)}</b><small>${showDate(x.date)}</small></span>${isEdit?`<button class="del" onclick="delDeposit('${x.id}')">Delete</button>`:""}</div>`).join("");
+ document.getElementById("withdrawList").innerHTML=S.withdraws.map(x=>`<div class="item"><span><b class="${x.amt<0?'red':'green'}">${x.amt>0?"+":""}${fmt(x.amt)}</b><small>${showDate(x.date)}</small>${x.remark?`<div class="rmk">${esc(x.remark)}</div>`:""}</span>${isEdit?`<button class="del" onclick="delWithdraw('${x.id}')">Delete</button>`:""}</div>`).join("");
 }
 function downloadPDF(){
  let c=calc();
@@ -137,5 +173,5 @@ function downloadPDF(){
 }
 depCol.orderBy("created","desc").onSnapshot((snap)=>{ S.deposits=snap.docs.map(d=>({id:d.id,...d.data()})); render(); });
 wdCol.orderBy("created","desc").onSnapshot((snap)=>{ S.withdraws=snap.docs.map(d=>({id:d.id,...d.data()})); render(); });
-render();
+applyMode();
 </script></body></html>
