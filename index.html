@@ -22,7 +22,6 @@ h1{text-align:center;color:#facc15;font-size:22px;margin:6px 0 14px;letter-spaci
 input{width:100%;padding:14px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:#0b1324;color:#fff;outline:none;font-size:16px}
 input:focus{border-color:#facc15}
 button.add{background:#facc15;color:#000;font-weight:800;border:0;border-radius:12px;padding:14px 16px;cursor:pointer;font-size:15px}
-button.add:active{transform:scale(.97)}
 button.pdfBtn{width:100%;padding:12px;background:#3b82f6;color:#fff;font-weight:800;border:0;border-radius:11px;font-size:14px;cursor:pointer}
 .list{margin-top:12px;max-height:280px;overflow-y:auto}
 .item{display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);padding:11px 12px;border-radius:12px;margin-top:8px;font-size:13.5px}
@@ -31,8 +30,7 @@ button.pdfBtn{width:100%;padding:12px;background:#3b82f6;color:#fff;font-weight:
 button.del{background:#ef4444;color:#fff;border:0;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer}
 .total{display:flex;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1);font-weight:800;font-size:14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
-@media(max-width:820px){.main{grid-template-columns:1fr}.left{position:static}.two{grid-template-columns:1fr}.list{max-height:240px}}
-@media(max-width:480px){.card b{font-size:16px}}
+@media(max-width:820px){.main{grid-template-columns:1fr}.left{position:static}.two{grid-template-columns:1fr}}
 </style></head><body>
 <div class="wrap">
 <h1>ERROR</h1>
@@ -62,32 +60,33 @@ const firebaseConfig = {
 };
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
-const ref = db.collection("accounts").doc("main");
+const depCol = db.collection("accounts").doc("main").collection("deposits");
+const wdCol = db.collection("accounts").doc("main").collection("withdraws");
 let S={deposits:[],withdraws:[]};
-let loaded=false;
 function today(){return new Date().toISOString().slice(0,10)}
 document.getElementById("dDate").value=today();
 document.getElementById("wDate").value=today();
 function fmt(v){return "₹"+Math.abs(v).toLocaleString("en-IN")}
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
-async function save(){ if(!loaded) return; try{ await ref.set({deposits:S.deposits,withdraws:S.withdraws}); }catch(e){ alert("Save Failed: "+e.message); } }
 async function addDeposit(){
  let date=document.getElementById("dDate").value||today();
  let amt=parseFloat(document.getElementById("dAmt").value);
  if(isNaN(amt)||amt===0)return alert("Amount");
- S.deposits.unshift({id:Date.now()+Math.random(),date,amt});
- document.getElementById("dAmt").value=""; render(); await save();
+ let id=Date.now()+"_"+Math.random().toString(36).slice(2,8);
+ try{ await depCol.doc(id).set({date,amt,created:Date.now()}); }catch(e){ alert("Save Failed: "+e.message); return; }
+ document.getElementById("dAmt").value="";
 }
 async function addWithdraw(){
  let date=document.getElementById("wDate").value||today();
  let amt=parseFloat(document.getElementById("wAmt").value);
  let remark=document.getElementById("wRemark").value.trim();
  if(isNaN(amt)||amt===0)return alert("Amount");
- S.withdraws.unshift({id:Date.now()+Math.random(),date,amt,remark});
- document.getElementById("wAmt").value=""; document.getElementById("wRemark").value=""; render(); await save();
+ let id=Date.now()+"_"+Math.random().toString(36).slice(2,8);
+ try{ await wdCol.doc(id).set({date,amt,remark,created:Date.now()}); }catch(e){ alert("Save Failed: "+e.message); return; }
+ document.getElementById("wAmt").value=""; document.getElementById("wRemark").value="";
 }
-async function delDeposit(id){ if(!confirm("Delete?"))return; S.deposits=S.deposits.filter(x=>x.id!=id); render(); await save(); }
-async function delWithdraw(id){ if(!confirm("Delete?"))return; S.withdraws=S.withdraws.filter(x=>x.id!=id); render(); await save(); }
+async function delDeposit(id){ if(!confirm("Delete?"))return; try{ await depCol.doc(id).delete(); }catch(e){ alert(e.message); } }
+async function delWithdraw(id){ if(!confirm("Delete?"))return; try{ await wdCol.doc(id).delete(); }catch(e){ alert(e.message); } }
 function showDate(d){if(!d)return "";let p=d.split("-");return p[2]+"/"+p[1]+"/"+p[0]}
 function calc(){
  let profit=0,loss=0;
@@ -103,8 +102,8 @@ function render(){
  document.getElementById("srtCard").innerText=(c.srt<0?"- ":"")+fmt(c.srt);
  document.getElementById("depositTotal").innerText=(c.depTotal<0?"- ":"")+fmt(c.depTotal);
  document.getElementById("withdrawTotal").innerText=(c.wdTotal<0?"- ":"")+fmt(c.wdTotal);
- document.getElementById("depositList").innerHTML=S.deposits.map(x=>`<div class="item"><span><b class="${x.amt<0?'green':'red'}">${x.amt>0?"+":""}${fmt(x.amt)}</b><small>${showDate(x.date)}</small></span><button class="del" onclick="delDeposit(${x.id})">Delete</button></div>`).join("");
- document.getElementById("withdrawList").innerHTML=S.withdraws.map(x=>`<div class="item"><span><b class="${x.amt<0?'red':'green'}">${x.amt>0?"+":""}${fmt(x.amt)}</b><small>${showDate(x.date)}</small>${x.remark?`<div class="rmk">${esc(x.remark)}</div>`:""}</span><button class="del" onclick="delWithdraw(${x.id})">Delete</button></div>`).join("");
+ document.getElementById("depositList").innerHTML=S.deposits.map(x=>`<div class="item"><span><b class="${x.amt<0?'green':'red'}">${x.amt>0?"+":""}${fmt(x.amt)}</b><small>${showDate(x.date)}</small></span><button class="del" onclick="delDeposit('${x.id}')">Delete</button></div>`).join("");
+ document.getElementById("withdrawList").innerHTML=S.withdraws.map(x=>`<div class="item"><span><b class="${x.amt<0?'red':'green'}">${x.amt>0?"+":""}${fmt(x.amt)}</b><small>${showDate(x.date)}</small>${x.remark?`<div class="rmk">${esc(x.remark)}</div>`:""}</span><button class="del" onclick="delWithdraw('${x.id}')">Delete</button></div>`).join("");
 }
 function downloadPDF(){
  let c=calc();
@@ -114,13 +113,13 @@ function downloadPDF(){
  let html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ERROR</title><style>body{font-family:Arial;margin:0}.content{padding:10px}h1,h2,p{text-align:center}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #000;padding:7px 4px;text-align:center}.box{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.box div{border:1px solid #000;padding:10px 2px;text-align:center;font-size:12px}@media print{.toolbar{display:none!important}}</style></head><body><div class="toolbar" style="position:sticky;top:0;background:#0a0a0a;padding:10px;display:flex;gap:8px"><button onclick="window.close();history.back()" style="background:#facc15;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Back</button><b style="color:#fff;flex:1;text-align:center">ERROR</b><button onclick="window.print()" style="background:#22c55e;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Download / Print</button></div><div class="content"><h1>ERROR</h1><p>${new Date().toLocaleDateString("en-IN")}</p><div class="box"><div>Profit<br><b>${fmt(c.profit)}</b></div><div>Loss<br><b>${fmt(c.loss)}</b></div><div>SRT<br><b>${c.srt<0?"- ":""}${fmt(c.srt)}</b></div></div><br><h2>Deposit — ${c.depTotal<0?"- ":""}${fmt(c.depTotal)}</h2><table><tr><th>Date</th><th>Amount</th></tr>${depRows||'<tr><td colspan="2">No Data</td></tr>'}</table><br><h2>Withdraw — ${c.wdTotal<0?"- ":""}${fmt(c.wdTotal)}</h2><table><tr><th>Date</th><th>Amount</th><th>Remark</th></tr>${wdRows||'<tr><td colspan="3">No Data</td></tr>'}</table></div></body></html>`;
  let url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"})); window.open(url,"_blank");
 }
-ref.onSnapshot((snap)=>{
-  loaded=true;
-  if(snap.exists()){
-    let d=snap.data();
-    S={deposits:d.deposits||[],withdraws:d.withdraws||[]};
-    render();
-  }
+depCol.orderBy("created","desc").onSnapshot((snap)=>{
+  S.deposits=snap.docs.map(d=>({id:d.id,...d.data()}));
+  render();
+});
+wdCol.orderBy("created","desc").onSnapshot((snap)=>{
+  S.withdraws=snap.docs.map(d=>({id:d.id,...d.data()}));
+  render();
 });
 render();
 </script></body></html>
