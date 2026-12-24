@@ -97,18 +97,13 @@ function tryUnlock(){
 function lockAgain(){
   isEdit=false; sessionStorage.removeItem("error_unlocked"); applyMode();
 }
-// --- NEW: Share Function ---
+// --- NEW: Share via Kodular ---
 async function sharePage(){
   let html = document.documentElement.outerHTML;
-  let file = new File([html], "ERROR-Bill.html", {type: "text/html"});
-  try{
-    if(navigator.canShare && navigator.canShare({files:[file]})){
-      await navigator.share({files:[file], title:'ERROR Bill'});
-    } else {
-      window.print();
-    }
-  }catch(e){
-    window.print();
+  if(window.AppInventor){
+    window.AppInventor.setWebViewString(html);
+  } else {
+    alert("App me kholo - Share wahi se hoga");
   }
 }
 document.getElementById("pinInput").addEventListener("keydown",e=>{ if(e.key==="Enter") tryUnlock(); });
