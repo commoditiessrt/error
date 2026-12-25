@@ -58,10 +58,8 @@ button.dlBtn{background:#22c55e;color:#fff;border:0;border-radius:8px;padding:7p
 <div class="autoNote" id="autoNote">Auto Backup: 1st Wednesday of every month — SRT Carry Forward</div>
 <div class="grid3"><div class="card"><small>PROFIT</small><b class="green" id="profitCard">₹0</b></div><div class="card"><small>LOSS</small><b class="red" id="lossCard">₹0</b></div><div class="card"><small>SRT</small><b class="yellow" id="srtCard">₹0</b></div></div>
 <button class="pdfBtn" onclick="downloadPDF()">Download PDF</button>
-
 <div class="unlockBox" id="unlockBox"><input id="pinInput" type="password" placeholder="Enter PIN to Edit"><button onclick="tryUnlock()">Unlock</button></div>
 <div style="text-align:right;margin:-6px 0 10px;display:none" id="lockWrap"><button class="lockBtn" onclick="lockAgain()">🔒 Lock Again</button></div>
-
 <div class="main">
 <div class="left">
 <div class="box"><h3>Deposit</h3><div class="stack"><div class="dateBtn" onclick="openDate('dDate')"><span id="dDateLabel">21 Dec 2026</span><span>📅</span></div><input id="dDate" class="hiddenDate" type="date"><input id="dAmt" type="number" placeholder="Amount"><button class="add" onclick="addDeposit()">Add</button></div></div>
@@ -74,7 +72,6 @@ button.dlBtn{background:#22c55e;color:#fff;border:0;border-radius:8px;padding:7p
 </div>
 </div>
 </div>
-
 <div class="box" style="margin-top:14px"><h3>Backup History</h3><div id="backupDetail"></div><div id="backupList"></div></div>
 </div>
 <script>
@@ -97,7 +94,6 @@ function tryUnlock(){
 function lockAgain(){
   isEdit=false; sessionStorage.removeItem("error_unlocked"); applyMode();
 }
-// --- FINAL FIXED: Share clean text via Kodular ---
 function sharePage(){
   let html = document.body.innerText;
   if(window.AppInventor){
@@ -236,8 +232,6 @@ function viewBackup(id){
  let b=S.backups.find(x=>x.id===id);
  if(!b) return;
  viewBackupId=id;
- let depRows=(b.deposits||[]).map(x=>`<tr><td>${showDate(x.date)}</td><td>${x.amt>0?"+":""}${fmt(x.amt)}</td></tr>`).join("");
- let wdRows=(b.withdraws||[]).map(x=>`<tr><td>${showDate(x.date)}</td><td>${x.amt>0?"+":""}${fmt(x.amt)}</td><td style="text-align:left">${esc(x.remark||"")}</td></tr>`).join("");
  document.getElementById("backupDetail").innerHTML=`<div class="backupDetail"><b>Backup — ${esc(b.dateLabel||b.date)} ${b.auto?"(Auto)":""}</b><br>Profit: ${fmt(b.profit)} | Loss: ${fmt(b.loss)} | SRT Carry: ${fmt(b.srtCarry)}<br>Deposit Total: ${fmt(b.depTotal)} | Withdraw Total: ${fmt(b.wdTotal)}<br><br><b>Deposit Entries (${(b.deposits||[]).length})</b><br><span>${(b.deposits||[]).map(x=>showDate(x.date)+" : "+fmt(x.amt)).join(" , ")||"No Data"}</span><br><br><b>Withdraw Entries (${(b.withdraws||[]).length})</b><br><span>${(b.withdraws||[]).map(x=>showDate(x.date)+" : "+fmt(x.amt)+(x.remark?" ("+esc(x.remark)+")":"")).join(" , ")||"No Data"}</span><br><br><button class="del" onclick="document.getElementById('backupDetail').innerHTML='';viewBackupId=null">Close</button></div>`;
 }
 function downloadBackupPDF(id){
@@ -245,7 +239,7 @@ function downloadBackupPDF(id){
  if(!b) return;
  let depRows=(b.deposits||[]).map(x=>`<tr><td>${showDate(x.date)}</td><td>${x.amt>0?"+":""}${fmt(x.amt)}</td></tr>`).join("");
  let wdRows=(b.withdraws||[]).map(x=>`<tr><td>${showDate(x.date)}</td><td>${x.amt>0?"+":""}${fmt(x.amt)}</td><td style="text-align:left">${esc(x.remark||"")}</td></tr>`).join("");
- let html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ERROR Backup</title><style>body{font-family:Arial;margin:0}.content{padding:10px}h1,h2,p{text-align:center}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #000;padding:7px 4px;text-align:center}.box{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.box div{border:1px solid #000;padding:10px 2px;text-align:center;font-size:12px}@media print{.toolbar{display:none!important}}</style></head><body><div class="toolbar" style="position:sticky;top:0;background:#0a0a0a;padding:10px;display:flex;gap:8px"><button onclick="window.history.back()" style="background:#facc15;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Back</button><b style="color:#fff;flex:1;text-align:center">ERROR — Backup ${esc(b.dateLabel||b.date)}</b><button onclick="sharePage()" style="background:#22c55e;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Download / Print</button></div><div class="content"><h1>ERROR — BACKUP</h1><p>${esc(b.dateLabel||b.date)} ${b.auto?"(Auto Backup)":""}</p><div class="box"><div>Profit<br><b>${fmt(b.profit)}</b></div><div>Loss<br><b>${fmt(b.loss)}</b></div><div>SRT Carry<br><b>${fmt(b.srtCarry)}</b></div></div><br><h2>Deposit — ${fmt(b.depTotal)}</h2><table><tr><th>Date</th><th>Amount</th></tr>${depRows||'<tr><td colspan="2">No Data</td></tr>'}</table><br><h2>Withdraw — ${fmt(b.wdTotal)}</h2><table><tr><th>Date</th><th>Amount</th><th>Remark</th></tr>${wdRows||'<tr><td colspan="3">No Data</td></tr>'}</table></div></body></html>`;
+ let html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ERROR Backup</title><style>body{font-family:Arial;margin:0}.content{padding:10px}h1,h2,p{text-align:center}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #000;padding:7px 4px;text-align:center}.box{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.box div{border:1px solid #000;padding:10px 2px;text-align:center;font-size:12px}@media print{.toolbar{display:none!important}}</style></head><body><div class="toolbar" style="position:sticky;top:0;background:#0a0a0a;padding:10px;display:flex;gap:8px"><button onclick="location.reload()" style="background:#facc15;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Back</button><b style="color:#fff;flex:1;text-align:center">ERROR — Backup ${esc(b.dateLabel||b.date)}</b><button onclick="sharePage()" style="background:#22c55e;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Download / Print</button></div><div class="content"><h1>ERROR — BACKUP</h1><p>${esc(b.dateLabel||b.date)} ${b.auto?"(Auto Backup)":""}</p><div class="box"><div>Profit<br><b>${fmt(b.profit)}</b></div><div>Loss<br><b>${fmt(b.loss)}</b></div><div>SRT Carry<br><b>${fmt(b.srtCarry)}</b></div></div><br><h2>Deposit — ${fmt(b.depTotal)}</h2><table><tr><th>Date</th><th>Amount</th></tr>${depRows||'<tr><td colspan="2">No Data</td></tr>'}</table><br><h2>Withdraw — ${fmt(b.wdTotal)}</h2><table><tr><th>Date</th><th>Amount</th><th>Remark</th></tr>${wdRows||'<tr><td colspan="3">No Data</td></tr>'}</table></div></body></html>`;
  document.open(); document.write(html); document.close();
 }
 function render(){
@@ -264,7 +258,7 @@ function downloadPDF(){
  if(!S.deposits.length&&!S.withdraws.length&&!S.srtCarry)return alert("No Data");
  let depRows=S.deposits.map(x=>`<tr><td>${showDate(x.date)}</td><td>${x.amt>0?"+":""}${fmt(x.amt)}</td></tr>`).join("");
  let wdRows=S.withdraws.map(x=>`<tr><td>${showDate(x.date)}</td><td>${x.amt>0?"+":""}${fmt(x.amt)}</td><td style="text-align:left">${esc(x.remark||"")}</td></tr>`).join("");
- let html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ERROR</title><style>body{font-family:Arial;margin:0}.content{padding:10px}h1,h2,p{text-align:center}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #000;padding:7px 4px;text-align:center}.box{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.box div{border:1px solid #000;padding:10px 2px;text-align:center;font-size:12px}@media print{.toolbar{display:none!important}}</style></head><body><div class="toolbar" style="position:sticky;top:0;background:#0a0a0a;padding:10px;display:flex;gap:8px"><button onclick="window.history.back()" style="background:#facc15;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Back</button><b style="color:#fff;flex:1;text-align:center">ERROR</b><button onclick="sharePage()" style="background:#22c55e;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Download / Print</button></div><div class="content"><h1>ERROR</h1><p>${new Date().toLocaleDateString("en-IN")}</p><div class="box"><div>Profit<br><b>${fmt(c.profit)}</b></div><div>Loss<br><b>${fmt(c.loss)}</b></div><div>SRT<br><b>${c.srt<0?"- ":""}${fmt(c.srt)}</b></div></div><br><h2>Deposit — ${c.depTotal<0?"- ":""}${fmt(c.depTotal)}</h2><table><tr><th>Date</th><th>Amount</th></tr>${depRows||'<tr><td colspan="2">No Data</td></tr>'}</table><br><h2>Withdraw — ${c.wdTotal<0?"- ":""}${fmt(c.wdTotal)}</h2><table><tr><th>Date</th><th>Amount</th><th>Remark</th></tr>${wdRows||'<tr><td colspan="3">No Data</td></tr>'}</table></div></body></html>`;
+ let html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ERROR</title><style>body{font-family:Arial;margin:0}.content{padding:10px}h1,h2,p{text-align:center}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #000;padding:7px 4px;text-align:center}.box{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.box div{border:1px solid #000;padding:10px 2px;text-align:center;font-size:12px}@media print{.toolbar{display:none!important}}</style></head><body><div class="toolbar" style="position:sticky;top:0;background:#0a0a0a;padding:10px;display:flex;gap:8px"><button onclick="location.reload()" style="background:#facc15;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Back</button><b style="color:#fff;flex:1;text-align:center">ERROR</b><button onclick="sharePage()" style="background:#22c55e;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Download / Print</button></div><div class="content"><h1>ERROR</h1><p>${new Date().toLocaleDateString("en-IN")}</p><div class="box"><div>Profit<br><b>${fmt(c.profit)}</b></div><div>Loss<br><b>${fmt(c.loss)}</b></div><div>SRT<br><b>${c.srt<0?"- ":""}${fmt(c.srt)}</b></div></div><br><h2>Deposit — ${c.depTotal<0?"- ":""}${fmt(c.depTotal)}</h2><table><tr><th>Date</th><th>Amount</th></tr>${depRows||'<tr><td colspan="2">No Data</td></tr>'}</table><br><h2>Withdraw — ${c.wdTotal<0?"- ":""}${fmt(c.wdTotal)}</h2><table><tr><th>Date</th><th>Amount</th><th>Remark</th></tr>${wdRows||'<tr><td colspan="3">No Data</td></tr>'}</table></div></body></html>`;
  document.open(); document.write(html); document.close();
 }
 metaDoc.onSnapshot(doc=>{ if(doc.exists){ let d=doc.data(); S.srtCarry=parseFloat(d.srtCarry)||0; S.lastBackup=d.lastBackup||""; } metaLoaded=true; render(); maybeAutoBackup(); });
