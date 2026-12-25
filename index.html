@@ -95,32 +95,59 @@ function tryUnlock(){
 function lockAgain(){
   isEdit=false; sessionStorage.removeItem("error_unlocked"); applyMode();
 }
-// --- SAFARI SPECIAL: PDF naye Tab me kholega ---
-async function sharePage(){
+// --- PROPER TABLE PDF, Rs likha hai taaki ₹ na toote ---
+function rs(v){ return "Rs " + Math.abs(v).toLocaleString("en-IN"); }
+function buildPDF(title, dateLabel, profit, loss, srt, depTotal, wdTotal, deposits, withdraws){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  let y = 18;
+  doc.setFontSize(20); doc.setFont("helvetica","bold");
+  doc.text("ERROR - " + title, 105, y, {align:"center"}); y+=10;
+  doc.setFontSize(11); doc.setFont("helvetica","normal");
+  doc.text(dateLabel, 105, y, {align:"center"}); y+=10;
+  doc.setFontSize(12); doc.setFont("helvetica","bold");
+  doc.text("Profit: " + rs(profit), 15, y);
+  doc.text("Loss: " + rs(loss), 80, y);
+  doc.text("SRT: " + rs(srt), 140, y); y+=12;
+  doc.setDrawColor(0); doc.line(15,y,195,y); y+=8;
+  // Deposit Table
+  doc.setFontSize(13); doc.text("Deposit - " + rs(depTotal), 15, y); y+=8;
+  doc.setFontSize(11); doc.setFont("helvetica","bold");
+  doc.text("Date", 20, y); doc.text("Amount", 100, y); y+=3;
+  doc.line(15,y,195,y); y+=7;
+  doc.setFont("helvetica","normal");
+  (deposits||[]).forEach(x=>{
+    if(y>270){ doc.addPage(); y=15; }
+    doc.text(showDate(x.date), 20, y);
+    doc.text((x.amt>0?"+":"") + rs(x.amt), 100, y); y+=7;
+  });
+  if(!(deposits||[]).length){ doc.text("No Data", 20, y); y+=7; }
+  y+=5;
+  // Withdraw Table
+  doc.setFontSize(13); doc.setFont("helvetica","bold");
+  doc.text("Withdraw - " + rs(wdTotal), 15, y); y+=8;
+  doc.setFontSize(11);
+  doc.text("Date", 20, y); doc.text("Amount", 80, y); doc.text("Remark", 130, y); y+=3;
+  doc.line(15,y,195,y); y+=7;
+  doc.setFont("helvetica","normal");
+  (withdraws||[]).forEach(x=>{
+    if(y>270){ doc.addPage(); y=15; }
+    doc.text(showDate(x.date), 20, y);
+    doc.text((x.amt>0?"+":"") + rs(x.amt), 80, y);
+    doc.text(String(x.remark||"-"), 130, y); y+=7;
+  });
+  if(!(withdraws||[]).length){ doc.text("No Data", 20, y); y+=7; }
+  return doc;
+}
+function openPDFDoc(doc){
   if(window.AppInventor){
+    // App me Text Share hi hoga, PDF File App me nahi ban sakti
     window.AppInventor.setWebViewString("SHARE_HTML::" + document.body.innerText);
     return;
   }
-  await openPDFInNewTab();
-}
-async function openPDFInNewTab(){
-  try{
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-    let y = 15;
-    doc.setFontSize(12);
-    document.body.innerText.split("\n").forEach(l=>{
-      let t = l.trim();
-      if(!t || t==="Back" || t==="Download / Print") return;
-      doc.splitTextToSize(t, 180).forEach(s=>{
-        if(y>280){ doc.addPage(); y=15; }
-        doc.text(s, 15, y); y+=7;
-      });
-    });
-    let blob = doc.output("blob");
-    let url = URL.createObjectURL(blob);
-    window.open(url, "_blank");
-  }catch(e){ window.print(); }
+  let blob = doc.output("blob");
+  let url = URL.createObjectURL(blob);
+  window.open(url, "_blank");
 }
 document.getElementById("pinInput").addEventListener("keydown",e=>{ if(e.key==="Enter") tryUnlock(); });
 const firebaseConfig = {
@@ -257,10 +284,8 @@ function viewBackup(id){
 function downloadBackupPDF(id){
  let b=S.backups.find(x=>x.id===id);
  if(!b) return;
- let depRows=(b.deposits||[]).map(x=>`<tr><td>${showDate(x.date)}</td><td>${x.amt>0?"+":""}${fmt(x.amt)}</td></tr>`).join("");
- let wdRows=(b.withdraws||[]).map(x=>`<tr><td>${showDate(x.date)}</td><td>${x.amt>0?"+":""}${fmt(x.amt)}</td><td style="text-align:left">${esc(x.remark||"")}</td></tr>`).join("");
- let html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ERROR Backup</title><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script><style>body{font-family:Arial;margin:0}.content{padding:10px}h1,h2,p{text-align:center}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #000;padding:7px 4px;text-align:center}.box{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.box div{border:1px solid #000;padding:10px 2px;text-align:center;font-size:12px}@media print{.toolbar{display:none!important}}</style></head><body><div class="toolbar" style="position:sticky;top:0;background:#0a0a0a;padding:10px;display:flex;gap:8px"><button onclick="location.reload()" style="background:#facc15;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Back</button><b style="color:#fff;flex:1;text-align:center">ERROR — Backup ${esc(b.dateLabel||b.date)}</b><button onclick="sharePage()" style="background:#22c55e;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Download / Print</button></div><div class="content"><h1>ERROR — BACKUP</h1><p>${esc(b.dateLabel||b.date)} ${b.auto?"(Auto Backup)":""}</p><div class="box"><div>Profit<br><b>${fmt(b.profit)}</b></div><div>Loss<br><b>${fmt(b.loss)}</b></div><div>SRT Carry<br><b>${fmt(b.srtCarry)}</b></div></div><br><h2>Deposit — ${fmt(b.depTotal)}</h2><table><tr><th>Date</th><th>Amount</th></tr>${depRows||'<tr><td colspan="2">No Data</td></tr>'}</table><br><h2>Withdraw — ${fmt(b.wdTotal)}</h2><table><tr><th>Date</th><th>Amount</th><th>Remark</th></tr>${wdRows||'<tr><td colspan="3">No Data</td></tr>'}</table></div><script>async function sharePage(){ try{ const {jsPDF}=window.jspdf; const doc=new jsPDF(); let y=15; doc.setFontSize(12); document.body.innerText.split("\\n").forEach(l=>{ let t=l.trim(); if(!t||t==="Back"||t==="Download / Print") return; doc.splitTextToSize(t,180).forEach(s=>{ if(y>280){doc.addPage(); y=15;} doc.text(s,15,y); y+=7; }); }); let blob=doc.output("blob"); let url=URL.createObjectURL(blob); window.open(url,"_blank"); }catch(e){ window.print(); } }<\/script></body></html>`;
- document.open(); document.write(html); document.close();
+ let doc = buildPDF("BACKUP", b.dateLabel||b.date, b.profit, b.loss, b.srtCarry, b.depTotal, b.wdTotal, b.deposits||[], b.withdraws||[]);
+ openPDFDoc(doc);
 }
 function render(){
  let c=calc();
@@ -276,10 +301,8 @@ function render(){
 function downloadPDF(){
  let c=calc();
  if(!S.deposits.length&&!S.withdraws.length&&!S.srtCarry)return alert("No Data");
- let depRows=S.deposits.map(x=>`<tr><td>${showDate(x.date)}</td><td>${x.amt>0?"+":""}${fmt(x.amt)}</td></tr>`).join("");
- let wdRows=S.withdraws.map(x=>`<tr><td>${showDate(x.date)}</td><td>${x.amt>0?"+":""}${fmt(x.amt)}</td><td style="text-align:left">${esc(x.remark||"")}</td></tr>`).join("");
- let html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>ERROR</title><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script><style>body{font-family:Arial;margin:0}.content{padding:10px}h1,h2,p{text-align:center}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #000;padding:7px 4px;text-align:center}.box{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.box div{border:1px solid #000;padding:10px 2px;text-align:center;font-size:12px}@media print{.toolbar{display:none!important}}</style></head><body><div class="toolbar" style="position:sticky;top:0;background:#0a0a0a;padding:10px;display:flex;gap:8px"><button onclick="location.reload()" style="background:#facc15;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Back</button><b style="color:#fff;flex:1;text-align:center">ERROR</b><button onclick="sharePage()" style="background:#22c55e;color:#fff;border:0;border-radius:8px;padding:10px 12px;font-weight:bold">Download / Print</button></div><div class="content"><h1>ERROR</h1><p>${new Date().toLocaleDateString("en-IN")}</p><div class="box"><div>Profit<br><b>${fmt(c.profit)}</b></div><div>Loss<br><b>${fmt(c.loss)}</b></div><div>SRT<br><b>${c.srt<0?"- ":""}${fmt(c.srt)}</b></div></div><br><h2>Deposit — ${c.depTotal<0?"- ":""}${fmt(c.depTotal)}</h2><table><tr><th>Date</th><th>Amount</th></tr>${depRows||'<tr><td colspan="2">No Data</td></tr>'}</table><br><h2>Withdraw — ${c.wdTotal<0?"- ":""}${fmt(c.wdTotal)}</h2><table><tr><th>Date</th><th>Amount</th><th>Remark</th></tr>${wdRows||'<tr><td colspan="3">No Data</td></tr>'}</table></div><script>async function sharePage(){ try{ const {jsPDF}=window.jspdf; const doc=new jsPDF(); let y=15; doc.setFontSize(12); document.body.innerText.split("\\n").forEach(l=>{ let t=l.trim(); if(!t||t==="Back"||t==="Download / Print") return; doc.splitTextToSize(t,180).forEach(s=>{ if(y>280){doc.addPage(); y=15;} doc.text(s,15,y); y+=7; }); }); let blob=doc.output("blob"); let url=URL.createObjectURL(blob); window.open(url,"_blank"); }catch(e){ window.print(); } }<\/script></body></html>`;
- document.open(); document.write(html); document.close();
+ let doc = buildPDF("ERROR", new Date().toLocaleDateString("en-IN"), c.profit, c.loss, c.srt, c.depTotal, c.wdTotal, S.deposits, S.withdraws);
+ openPDFDoc(doc);
 }
 metaDoc.onSnapshot(doc=>{ if(doc.exists){ let d=doc.data(); S.srtCarry=parseFloat(d.srtCarry)||0; S.lastBackup=d.lastBackup||""; } metaLoaded=true; render(); maybeAutoBackup(); });
 depCol.orderBy("created","desc").onSnapshot((snap)=>{ S.deposits=snap.docs.map(d=>({id:d.id,...d.data()})); depLoaded=true; render(); maybeAutoBackup(); });
