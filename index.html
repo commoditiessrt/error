@@ -97,9 +97,9 @@ function tryUnlock(){
 function lockAgain(){
   isEdit=false; sessionStorage.removeItem("error_unlocked"); applyMode();
 }
-// --- FIXED: Share via Kodular ---
+// --- FINAL FIXED: Share clean text via Kodular ---
 function sharePage(){
-  let html = document.documentElement.outerHTML;
+  let html = document.body.innerText;
   if(window.AppInventor){
     window.AppInventor.setWebViewString("SHARE_HTML::" + html);
   } else {
