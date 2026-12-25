@@ -95,59 +95,85 @@ function tryUnlock(){
 function lockAgain(){
   isEdit=false; sessionStorage.removeItem("error_unlocked"); applyMode();
 }
-// --- PROPER TABLE PDF, Rs likha hai taaki ₹ na toote ---
 function rs(v){ return "Rs " + Math.abs(v).toLocaleString("en-IN"); }
+function fileNameFor(dateLabel){
+  let s = String(dateLabel||"").replace(/[^0-9A-Za-z]+/g,"-");
+  return "ERROR-Bill-" + s + ".pdf";
+}
+// --- PROFESSIONAL PDF WITH BORDER ---
 function buildPDF(title, dateLabel, profit, loss, srt, depTotal, wdTotal, deposits, withdraws){
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
-  let y = 18;
-  doc.setFontSize(20); doc.setFont("helvetica","bold");
-  doc.text("ERROR - " + title, 105, y, {align:"center"}); y+=10;
-  doc.setFontSize(11); doc.setFont("helvetica","normal");
-  doc.text(dateLabel, 105, y, {align:"center"}); y+=10;
-  doc.setFontSize(12); doc.setFont("helvetica","bold");
-  doc.text("Profit: " + rs(profit), 15, y);
-  doc.text("Loss: " + rs(loss), 80, y);
-  doc.text("SRT: " + rs(srt), 140, y); y+=12;
-  doc.setDrawColor(0); doc.line(15,y,195,y); y+=8;
-  // Deposit Table
-  doc.setFontSize(13); doc.text("Deposit - " + rs(depTotal), 15, y); y+=8;
-  doc.setFontSize(11); doc.setFont("helvetica","bold");
-  doc.text("Date", 20, y); doc.text("Amount", 100, y); y+=3;
-  doc.line(15,y,195,y); y+=7;
-  doc.setFont("helvetica","normal");
-  (deposits||[]).forEach(x=>{
-    if(y>270){ doc.addPage(); y=15; }
-    doc.text(showDate(x.date), 20, y);
-    doc.text((x.amt>0?"+":"") + rs(x.amt), 100, y); y+=7;
+  doc.setProperties({title: fileNameFor(dateLabel), subject:"ERROR Bill", author:"ERROR"});
+  // Outer Border
+  doc.setDrawColor(0); doc.setLineWidth(0.8); doc.rect(8,8,194,281);
+  // Header Black Bar
+  doc.setFillColor(0,0,0); doc.rect(8,8,194,18,"F");
+  doc.setTextColor(255,255,255); doc.setFontSize(18); doc.setFont("helvetica","bold");
+  doc.text(title, 105, 20, {align:"center"});
+  doc.setTextColor(0,0,0); doc.setFontSize(11); doc.setFont("helvetica","normal");
+  doc.text("Date: " + dateLabel, 105, 33, {align:"center"});
+  doc.setLineWidth(0.4); doc.line(15,37,195,37);
+  // 3 Summary Boxes with Border
+  let y = 44;
+  let boxes = [["PROFIT", rs(profit)], ["LOSS", rs(loss)], ["SRT", rs(srt)]];
+  boxes.forEach((b,i)=>{
+    let x = 15 + i*60;
+    doc.setDrawColor(0); doc.rect(x, y, 55, 16);
+    doc.setFontSize(9); doc.setFont("helvetica","bold"); doc.text(b[0], x+27.5, y+6, {align:"center"});
+    doc.setFontSize(12); doc.text(b[1], x+27.5, y+13, {align:"center"});
   });
-  if(!(deposits||[]).length){ doc.text("No Data", 20, y); y+=7; }
-  y+=5;
-  // Withdraw Table
-  doc.setFontSize(13); doc.setFont("helvetica","bold");
-  doc.text("Withdraw - " + rs(wdTotal), 15, y); y+=8;
-  doc.setFontSize(11);
-  doc.text("Date", 20, y); doc.text("Amount", 80, y); doc.text("Remark", 130, y); y+=3;
-  doc.line(15,y,195,y); y+=7;
-  doc.setFont("helvetica","normal");
-  (withdraws||[]).forEach(x=>{
-    if(y>270){ doc.addPage(); y=15; }
-    doc.text(showDate(x.date), 20, y);
-    doc.text((x.amt>0?"+":"") + rs(x.amt), 80, y);
-    doc.text(String(x.remark||"-"), 130, y); y+=7;
-  });
-  if(!(withdraws||[]).length){ doc.text("No Data", 20, y); y+=7; }
+  y = 68;
+  // Helper to draw table with full border
+  function drawTable(headTitle, headCols, rows){
+    doc.setFillColor(240,240,240);
+    doc.setFontSize(12); doc.setFont("helvetica","bold");
+    doc.text(headTitle, 15, y); y+=6;
+    // Header row
+    let rowH = 8;
+    let colX = [15, 85, 145];
+    if(headCols.length===2) colX = [15, 105];
+    doc.setFillColor(0,0,0);
+    doc.rect(15, y, 180, rowH, "F");
+    doc.setTextColor(255,255,255); doc.setFontSize(10);
+    headCols.forEach((c,i)=>{ doc.text(c, colX[i]+3, y+5.5); });
+    doc.setTextColor(0,0,0); y+=rowH;
+    doc.setFont("helvetica","normal"); doc.setFontSize(10);
+    if(!rows.length){
+      doc.setDrawColor(0); doc.rect(15, y, 180, rowH);
+      doc.text("No Data", 18, y+5.5); y+=rowH;
+    }
+    rows.forEach(r=>{
+      if(y>260){ doc.addPage(); doc.setDrawColor(0); doc.setLineWidth(0.8); doc.rect(8,8,194,281); y=15; }
+      doc.setDrawColor(0); doc.rect(15, y, 180, rowH);
+      // vertical lines
+      if(headCols.length===2){ doc.line(105,y,105,y+rowH); }
+      else { doc.line(85,y,85,y+rowH); doc.line(145,y,145,y+rowH); }
+      r.forEach((cell,i)=>{ doc.text(String(cell), colX[i]+3, y+5.5); });
+      y+=rowH;
+    });
+    y+=6;
+  }
+  let depRows = (deposits||[]).map(x=>[showDate(x.date), (x.amt>0?"+":"")+rs(x.amt)]);
+  drawTable("DEPOSIT  -  " + rs(depTotal), ["Date","Amount"], depRows);
+  let wdRows = (withdraws||[]).map(x=>[showDate(x.date), (x.amt>0?"+":"")+rs(x.amt), String(x.remark||"-")]);
+  drawTable("WITHDRAW  -  " + rs(wdTotal), ["Date","Amount","Remark"], wdRows);
+  doc.setFontSize(9); doc.setFont("helvetica","normal");
+  doc.text("Generated from ERROR App - " + dateLabel, 105, 282, {align:"center"});
   return doc;
 }
-function openPDFDoc(doc){
+function openPDFDoc(doc, dateLabel){
   if(window.AppInventor){
-    // App me Text Share hi hoga, PDF File App me nahi ban sakti
     window.AppInventor.setWebViewString("SHARE_HTML::" + document.body.innerText);
     return;
   }
+  // Safari + Laptop dono me sahi naam se khulega
   let blob = doc.output("blob");
   let url = URL.createObjectURL(blob);
-  window.open(url, "_blank");
+  let a = document.createElement("a");
+  a.href = url; a.download = fileNameFor(dateLabel); a.target = "_blank";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>{ window.open(url, "_blank"); }, 300);
 }
 document.getElementById("pinInput").addEventListener("keydown",e=>{ if(e.key==="Enter") tryUnlock(); });
 const firebaseConfig = {
@@ -284,8 +310,8 @@ function viewBackup(id){
 function downloadBackupPDF(id){
  let b=S.backups.find(x=>x.id===id);
  if(!b) return;
- let doc = buildPDF("BACKUP", b.dateLabel||b.date, b.profit, b.loss, b.srtCarry, b.depTotal, b.wdTotal, b.deposits||[], b.withdraws||[]);
- openPDFDoc(doc);
+ let doc = buildPDF("ERROR", b.dateLabel||b.date, b.profit, b.loss, b.srtCarry, b.depTotal, b.wdTotal, b.deposits||[], b.withdraws||[]);
+ openPDFDoc(doc, b.dateLabel||b.date);
 }
 function render(){
  let c=calc();
@@ -302,7 +328,7 @@ function downloadPDF(){
  let c=calc();
  if(!S.deposits.length&&!S.withdraws.length&&!S.srtCarry)return alert("No Data");
  let doc = buildPDF("ERROR", new Date().toLocaleDateString("en-IN"), c.profit, c.loss, c.srt, c.depTotal, c.wdTotal, S.deposits, S.withdraws);
- openPDFDoc(doc);
+ openPDFDoc(doc, new Date().toLocaleDateString("en-IN"));
 }
 metaDoc.onSnapshot(doc=>{ if(doc.exists){ let d=doc.data(); S.srtCarry=parseFloat(d.srtCarry)||0; S.lastBackup=d.lastBackup||""; } metaLoaded=true; render(); maybeAutoBackup(); });
 depCol.orderBy("created","desc").onSnapshot((snap)=>{ S.deposits=snap.docs.map(d=>({id:d.id,...d.data()})); depLoaded=true; render(); maybeAutoBackup(); });
